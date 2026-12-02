@@ -103,7 +103,10 @@ command, and deletes the sandbox. It therefore uses real provider resources.
   out of CreateOS's 1 MiB managed-process output journal. Ordinary command
   output still uses that journal and fails explicitly if unread data is evicted.
   Outbound archives are validated before extraction and limited to 10 GiB of
-  declared file data; absolute/traversing paths and escaping links are rejected.
+  declared file data. Validation rejects absolute or traversing paths, `.`
+  path parts, symlink targets that climb above the link's directory or use
+  `..` after a named part, a symlink that shares its path with another entry,
+  and hard links that do not name an earlier file entry of the archive.
 
 ## Capability boundaries
 
