@@ -28,23 +28,52 @@ function remoteGuard(candidate: string): string {
     `case "$resolved" in "$root"|"$root"/*) ;; *) exit 1 ;; esac`;
 }
 
+// Case and Unicode folding as in tar's path reservations, so names that a
+// case-insensitive host file system merges compare equal.
+const fold = (value: string) => value.normalize("NFD").toLocaleLowerCase("en").toLocaleUpperCase("en");
+
+// Each link is checked on its own, never by resolving it through other links:
+// links from an earlier sync can already be on the host. A symlink target may
+// only climb with leading ".." parts, no higher than the link's directory, and
+// then descend. Every symlink then resolves inside the root, also through
+// other symlinks. tar 8 also refuses a ".." after a named part.
 export async function validateArchive(file: string): Promise<number> {
   let invalid = false;
   let bytes = 0;
   let files = 0;
-  const inside = (entryPath: string) => !path.posix.isAbsolute(entryPath) &&
-    !entryPath.split("/").includes("..") && !entryPath.includes("\\") && !entryPath.includes("\0");
-  await tar.t({ file, strict: true, onReadEntry(entry) {
+  const entries = new Set<string>();
+  const symlinks = new Set<string>();
+  const regular = new Set<string>();
+  const parts = (value: string) => value.replace(/^\.\//, "").replace(/\/$/, "").split("/");
+  // tar removes Windows roots (`c:`, `//host/share/`) on every platform, which
+  // would change the depth of a path.
+  const unsafe = (value: string) => path.win32.parse(value).root !== "" || value.includes("\\") || value.includes("\0");
+  await tar.t({ file, strict: true, onEntry(entry) {
     bytes += entry.size;
-    if (bytes > 10 * 1024 ** 3 || !inside(entry.path)) invalid = true;
+    if (bytes > 10 * 1024 ** 3) invalid = true;
     if (!["File", "OldFile", "Directory", "SymbolicLink", "Link"].includes(entry.type)) invalid = true;
-    if (entry.type === "File" || entry.type === "OldFile") files++;
-    if (entry.type === "SymbolicLink" || entry.type === "Link") {
-      if (!entry.linkpath) { invalid = true; return; }
-      const base = entry.type === "SymbolicLink" ? path.posix.dirname(entry.path) : ".";
-      const target = path.posix.normalize(path.posix.join(base, entry.linkpath));
-      if (path.posix.isAbsolute(entry.linkpath) || entry.linkpath.includes("\\") || !inside(target)) invalid = true;
+    if (entry.type === "Directory" && (entry.path === "./" || entry.path === ".")) return;
+    const name = parts(entry.path);
+    if (unsafe(entry.path) || name.some((part) => part === "" || part === "." || part === "..")) { invalid = true; return; }
+    // A symlink must be the only entry at its path, so that no file entry or
+    // hard link reaches the symlink.
+    const key = fold(name.join("/"));
+    if (symlinks.has(key) || (entry.type === "SymbolicLink" && entries.has(key))) invalid = true;
+    entries.add(key);
+    if (entry.type === "File" || entry.type === "OldFile") { files++; regular.add(name.join("/")); }
+    if (entry.type !== "SymbolicLink" && entry.type !== "Link") return;
+    if (!entry.linkpath || unsafe(entry.linkpath)) { invalid = true; return; }
+    if (entry.type === "Link") {
+      // Only an earlier file entry. A path that the archive does not hold can
+      // be a symlink from an earlier sync.
+      if (!regular.has(parts(entry.linkpath).join("/"))) invalid = true;
+      return;
     }
+    symlinks.add(key);
+    const steps = entry.linkpath.split("/").filter((part) => part !== "" && part !== ".");
+    const climb = steps.findIndex((part) => part !== "..");
+    const ups = climb === -1 ? steps.length : climb;
+    if (ups > name.length - 1 || steps.slice(ups).includes("..")) invalid = true;
   } });
   if (invalid) throw new Error("CreateOS archive contains unsafe entries or exceeds the extraction limit.");
   return files;
@@ -148,8 +177,9 @@ export async function syncFiles(
             filesTransferred += await validateArchive(transferFile);
             await fs.mkdir(local, { recursive: true, mode: mapping.mode ?? 0o700 });
             if ((await fs.lstat(local)).isSymbolicLink()) throw new Error("CreateOS archive destination cannot be a symlink.");
-            // tar rejects traversal through existing symlink parents. Validate
-            // all archive entries first so an unsafe archive never partly lands.
+            // Validate all archive entries first. tar also refuses traversal
+            // through existing symlink parents, but that refusal can come after
+            // other entries of the archive have landed.
             await tar.x({ file: transferFile, cwd: local, strict: true, preservePaths: false });
             if (mapping.mode != null) await fs.chmod(local, mapping.mode);
           }
@@ -170,6 +200,6 @@ export async function syncFiles(
 
 async function countArchiveFiles(file: string): Promise<number> {
   let count = 0;
-  await tar.t({ file, onReadEntry(entry) { if (entry.type === "File" || entry.type === "OldFile") count++; } });
+  await tar.t({ file, onEntry(entry) { if (entry.type === "File" || entry.type === "OldFile") count++; } });
   return count;
 }

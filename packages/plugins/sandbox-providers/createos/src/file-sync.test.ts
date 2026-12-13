@@ -115,6 +115,51 @@ it("rejects an archive carrying an escaping symlink before extracting any files"
   await expect(fs.stat(target)).rejects.toThrow();
 });
 
+type Crafted = [type: "File" | "Directory" | "SymbolicLink" | "Link", path: string, linkpath?: string];
+
+// Writes the entries exactly as given, as a compromised sandbox could.
+async function craftArchive(entries: Crafted[]): Promise<string> {
+  const file = path.join(temp, "crafted.tar");
+  await tar.c({ file, preservePaths: true }, entries.map(([type, entryPath, linkpath]) => type === "File"
+    ? new tar.WriteEntry({ path: entryPath, type, mode: 0o644 }, "content")
+    : new tar.WriteEntry({ path: entryPath, type, mode: 0o755, linkpath })));
+  return file;
+}
+
+it.each<[string, Crafted[]]>([
+  ["the escaping link first", [["SymbolicLink", "esc", "sub/up/.."], ["Directory", "sub/"], ["SymbolicLink", "sub/up", ".."]]],
+  ["the chained link first", [["Directory", "sub/"], ["SymbolicLink", "sub/up", ".."], ["SymbolicLink", "esc", "sub/up/.."]]],
+])("rejects a chained-symlink escape with %s before extracting any entry", async (_order, entries) => {
+  // Each target alone normalizes inside the root. Through sub/up, esc names
+  // the parent of the extraction directory.
+  downloads = await fs.readFile(await craftArchive(entries));
+  const target = path.join(temp, "restored");
+  await expect(syncFiles(client(), { ...params, operations: [{ operationId: "directory", files: [{
+    sourcePath: "/paperclip-workspace/project", targetPath: target, kind: "directory",
+  }] }] }, "out", AbortSignal.timeout(5000))).rejects.toThrow("unsafe entries");
+  await expect(fs.stat(target)).rejects.toThrow();
+});
+
+it.each<[string, Crafted[]]>([
+  // "sub/." extracts at sub, one level above the depth its parts suggest.
+  ["a link path with a '.' part", [["Directory", "sub/"], ["SymbolicLink", "sub/.", ".."]]],
+  // tar removes the drive root, so the link lands at l, where ../x escapes.
+  ["a link path with a drive root", [["SymbolicLink", "c:/l", "../x"]]],
+  // A hard link to a symlink copies the link to h, where ../../x escapes.
+  ["a hard link to a path that a symlink replaces", [["File", "a/b/s"], ["SymbolicLink", "a/b/s", "../../x"], ["Link", "h", "a/b/s"]]],
+  // An earlier sync can leave a symlink at a path this archive does not hold.
+  ["a hard link to a path outside the archive", [["Link", "h", "a/b/s"]]],
+])("rejects %s", async (_shape, entries) => {
+  await expect(validateArchive(await craftArchive(entries))).rejects.toThrow("unsafe entries");
+});
+
+it("accepts in-tree links that climb before they descend", async () => {
+  const file = await craftArchive([
+    ["File", "keep"], ["Directory", "sub/"], ["SymbolicLink", "sub/up", "../keep"], ["Link", "hard", "keep"],
+  ]);
+  await expect(validateArchive(file)).resolves.toBe(1);
+});
+
 it("runs post-upload commands verbatim and stops after the first failure", async () => {
   const command = "printf 'first'; printf 'second'";
   run.mockImplementation(async (_client, execution) => ({ exitCode: execution.args[1] === command ? 1 : 0, timedOut: false, stdout: "", stderr: "" }));
