@@ -108,6 +108,7 @@ The Compose file also exposes Vite's default port:
 
 Notes:
 
+- Both ports are published on `127.0.0.1` only. `pnpm dev` serves the UI through Vite inside the API server on port 3100, and a Vite dev server must not be reachable from the network.
 - `pnpm install` can run untrusted lifecycle scripts from the PR. That is why this happens inside the isolated container instead of on your host.
 - If you only want static inspection, do not run install/dev commands.
 - Paperclip's embedded PostgreSQL and local storage stay inside the container home volume via `PAPERCLIP_HOME=/home/reviewer/.paperclip-review`.
