@@ -9,7 +9,7 @@ const expectedTypes = "^24.0.0";
 // CI workflows (including the native provider-pack producer) and .nvmrc use
 // one exact patched release, so a security bump cannot leave setup-node on an
 // older cached 24.x. Bump this together with the pinned Node base images.
-const pinnedNodeVersion = "24.22.3";
+const pinnedNodeVersion = "24.24.0";
 const failures = [];
 const skippedDirectories = new Set([".git", ".paperclip", "coverage", "data", "dist", "node_modules"]);
 
