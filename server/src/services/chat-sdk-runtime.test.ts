@@ -81,16 +81,12 @@ vi.mock("@chat-adapter/teams", () => ({
   createTeamsAdapter: (config: Record<string, unknown>) => {
     captures.teamsConfigs.push(config);
     class MockTeamsApi {
-      readonly _apiClientSettings: unknown;
-      readonly http: unknown;
+      readonly http = {};
 
-      constructor(
-        readonly serviceUrl: string,
-        http: unknown = {},
-        settings?: unknown,
-      ) {
-        this.http = http;
-        this._apiClientSettings = settings;
+      constructor(readonly serviceUrl: string) {}
+
+      fromServiceUrl({ serviceUrl }: { serviceUrl: string }) {
+        return new MockTeamsApi(serviceUrl);
       }
     }
     const noop = async () => undefined;
