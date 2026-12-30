@@ -5,7 +5,8 @@ import { mkdtemp, mkdir, readFile, readdir, realpath, rm, symlink, writeFile } f
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
-import { assertPiNodeSystemDependencies, downloadPinnedPiNodeArchive, PI_BRACE_SECURITY_PATCH_SHA256, PI_DISTRIBUTION_PINS, materializePiDistribution, resolvePiBundledNpm, piDistributionInstallCommand, verifyLockedPiPackageGraph, writePiDistributionManifest } from "./materialize-pi-distribution.mjs";
+import { assertPiNodeSystemDependencies, downloadPinnedPiNodeArchive, PI_DISTRIBUTION_PINS, materializePiDistribution, resolvePiBundledNpm, piDistributionInstallCommand, verifyLockedPiPackageGraph, writePiDistributionManifest } from "./materialize-pi-distribution.mjs";
+import { PI_DISTRIBUTION_LOCK_SHA256 } from "../src/drivers/acpx/pi-closure-pins.ts";
 import { verifyPiRuntimeManifest } from "../src/drivers/acpx/pi-verified-runtime.ts";
 
 async function fixture(t) {
@@ -28,65 +29,56 @@ test("plain Node loads the source materializer without a TypeScript import resol
 
 test("distribution lock closes exact wrapper, SDK and upstream Pi graph with integrity", async () => {
   const pkg = JSON.parse(await readFile(new URL("./pi-distribution/package.json", import.meta.url), "utf8"));
-  const lock = JSON.parse(await readFile(new URL("./pi-distribution/package-lock.json", import.meta.url), "utf8"));
+  const bytes = await readFile(new URL("./pi-distribution/package-lock.json", import.meta.url));
+  assert.equal(createHash("sha256").update(bytes).digest("hex"), PI_DISTRIBUTION_LOCK_SHA256);
+  const lock = JSON.parse(bytes.toString("utf8"));
   assert.deepEqual(lock.packages[""].dependencies, pkg.dependencies);
-  assert.equal(pkg.overrides, undefined);
-  assert.equal(lock.packages["node_modules/@earendil-works/pi-coding-agent/node_modules/brace-expansion"].version, "5.0.12");
-  const patch = await readFile(new URL("../../../patches/brace-expansion@5.0.9.patch", import.meta.url));
-  assert.equal(createHash("sha256").update(patch).digest("hex"), PI_BRACE_SECURITY_PATCH_SHA256);
-  assert.equal(lock.packages["node_modules/@earendil-works/pi-coding-agent/node_modules/undici"].version, "8.10.2");
-  assert.equal(PI_DISTRIBUTION_PINS.nodeVersion, "24.21.0");
-  assert.equal(PI_DISTRIBUTION_PINS.nodeBundledUndici, "7.29.1");
-  assert.deepEqual(pkg.dependencies, { "@agentclientprotocol/sdk": "0.26.0", "@earendil-works/pi-coding-agent": "1.0.0", "pi-acp": "0.0.33", zod: "3.25.76" });
+  assert.deepEqual(pkg.overrides, { "pi-acp@0.0.33": { zod: "$zod" } });
+  assert.equal(lock.packages["node_modules/brace-expansion"].version, "5.0.12");
+  assert.equal(lock.packages["node_modules/cross-spawn"].version, "7.1.2");
+  assert.equal(lock.packages["node_modules/undici"].version, PI_DISTRIBUTION_PINS.undici);
+  assert.equal(lock.packages["node_modules/ws"].version, "8.23.4");
+  assert.equal(lock.packages["node_modules/zod"].version, PI_DISTRIBUTION_PINS.zod);
+  assert.equal(PI_DISTRIBUTION_PINS.nodeVersion, "24.24.0");
+  assert.equal(PI_DISTRIBUTION_PINS.nodeBundledUndici, "7.30.4");
+  assert.deepEqual(pkg.dependencies, { "@agentclientprotocol/sdk": "0.26.0", "@earendil-works/pi-coding-agent": "1.8.0", "pi-acp": "0.0.33", zod: "4.6.7" });
   for (const [path, entry] of Object.entries(lock.packages)) {
     if (!path) continue;
     assert.match(entry.integrity, /^sha512-[A-Za-z0-9+/]+=*$/);
     assert.match(entry.resolved, /^https:\/\/registry\.npmjs\.org\//);
     if (/node_modules\/@earendil-works\/pi-[^/]+$/.test(path)) assert.equal(entry.version, PI_DISTRIBUTION_PINS.runtime);
   }
-  assert.ok(lock.packages["node_modules/@earendil-works/pi-coding-agent/node_modules/@earendil-works/pi-telemetry"]);
+  assert.ok(lock.packages["node_modules/@earendil-works/pi-telemetry"]);
   assert.ok(piDistributionInstallCommand().includes("--ignore-scripts"));
   assert.ok(piDistributionInstallCommand().includes("--include=optional"));
   assert.equal(piDistributionInstallCommand()[0], "ci");
 });
 
-test("only the exact brace-expansion security correction may differ from Pi's shrinkwrap", async (t) => {
+test("rejects a changed Pi lock before downloading Node or installing packages", async (t) => {
   const { root, write } = await fixture(t);
-  const pi = "node_modules/@earendil-works/pi-coding-agent";
-  const old = { version: "5.0.9", resolved: "https://registry.npmjs.org/brace-expansion/-/brace-expansion-5.0.9.tgz", integrity: "sha512-ScQ4IuvIEF1TMlP7Zt+vjJ//9zlPb2SDcxWxM3bk8s6t6GGdJ7KO1dCcTidOPJKePW30LE/2cT7wCyPho9/Wxg==" };
   const lock = JSON.parse(await readFile(new URL("./pi-distribution/package-lock.json", import.meta.url), "utf8"));
-  const brace = lock.packages[`${pi}/node_modules/brace-expansion`];
-  const minimal = { lockfileVersion: 3, packages: { [pi]: lock.packages[pi], [`${pi}/node_modules/brace-expansion`]: brace } };
-  await write(`${pi}/package.json`, JSON.stringify({ version: "1.0.0" }));
-  await write(`${pi}/npm-shrinkwrap.json`, JSON.stringify({ version: "1.0.0", lockfileVersion: 3, packages: { "node_modules/brace-expansion": old } }));
-  await write(`${pi}/node_modules/brace-expansion/package.json`, JSON.stringify({ version: "5.0.9" }));
-  await assert.rejects(verifyLockedPiPackageGraph(root, minimal), /differs from its lock/);
-  await write(`${pi}/node_modules/brace-expansion/package.json`, JSON.stringify({ version: "5.0.12" }));
-  assert.equal(await verifyLockedPiPackageGraph(root, minimal), 2);
-  for (const field of ["version", "resolved", "integrity"]) {
-    const tampered = structuredClone(minimal); tampered.packages[`${pi}/node_modules/brace-expansion`][field] += "-changed";
-    await assert.rejects(verifyLockedPiPackageGraph(root, tampered), /unpin|differs|dropped or changed/);
-  }
+  delete lock.packages["node_modules/cross-spawn"];
+  await write("package-lock.json", JSON.stringify(lock, null, 2) + "\n");
+  await assert.rejects(materializePiDistribution({
+    outputRoot: join(root, "output"), inputs: { lockDirectory: root },
+  }), /lock differs from its source pin/);
 });
 
-test("package verification rejects missing, version-shifted and incomplete shrinkwrap graphs", async (t) => {
+test("package verification rejects missing, version-shifted and unpinned packages", async (t) => {
   const { root, write } = await fixture(t);
-  const pi = "node_modules/@earendil-works/pi-coding-agent";
-  const nested = "node_modules/fixture-package";
+  const path = "node_modules/fixture-package";
   const entry = { version: "1.0.0", resolved: "https://registry.npmjs.org/fixture-package/-/fixture-package-1.0.0.tgz", integrity: "sha512-YWJjZA==" };
-  const lock = { lockfileVersion: 3, packages: {
-    [pi]: { ...entry, version: "1.0.0" }, [`${pi}/${nested}`]: entry,
-  } };
-  await write(`${pi}/package.json`, JSON.stringify({ version: "1.0.0" }));
-  await write(`${pi}/npm-shrinkwrap.json`, JSON.stringify({ version: "1.0.0", lockfileVersion: 3, packages: { [nested]: entry } }));
+  const lock = { lockfileVersion: 3, packages: { [path]: entry } };
   await assert.rejects(verifyLockedPiPackageGraph(root, lock), /missing locked package/);
-  await write(`${pi}/${nested}/package.json`, JSON.stringify({ version: "1.0.0" }));
-  assert.equal(await verifyLockedPiPackageGraph(root, lock), 2);
-  await write(`${pi}/${nested}/package.json`, JSON.stringify({ version: "1.0.1" }));
+  await write(path + "/package.json", JSON.stringify({ version: "1.0.1" }));
   await assert.rejects(verifyLockedPiPackageGraph(root, lock), /differs from its lock/);
-  await write(`${pi}/${nested}/package.json`, JSON.stringify({ version: "1.0.0" }));
-  const missing = structuredClone(lock); delete missing.packages[`${pi}/${nested}`];
-  await assert.rejects(verifyLockedPiPackageGraph(root, missing), /dropped or changed shrinkwrapped/);
+  await write(path + "/package.json", JSON.stringify({ version: "1.0.0" }));
+  assert.equal(await verifyLockedPiPackageGraph(root, lock), 1);
+  for (const field of ["integrity", "resolved"]) {
+    const changed = structuredClone(lock);
+    delete changed.packages[path][field];
+    await assert.rejects(verifyLockedPiPackageGraph(root, changed), /unpinned/);
+  }
 });
 
 test("manifest includes resources and emitted extension and rejects byte changes or links escaping the graph", async (t) => {
@@ -127,12 +119,12 @@ test("setup selects the exact archive npm and rejects wrong versions or linked e
   const fixtureRoot = await fixture(t);
   const root = await realpath(fixtureRoot.root), write = fixtureRoot.write;
   const prefix = "lib/node_modules/npm/";
-  await write(prefix + "package.json", JSON.stringify({ name: "npm", version: "11.19.0" }));
+  await write(prefix + "package.json", JSON.stringify({ name: "npm", version: "11.21.3" }));
   await write(prefix + "bin/npm-cli.js", "// pinned archive fixture");
   assert.equal(await resolvePiBundledNpm(root), join(root, prefix, "bin/npm-cli.js"));
   await write(prefix + "package.json", JSON.stringify({ name: "npm", version: "10.9.7" }));
   await assert.rejects(resolvePiBundledNpm(root), /unexpected npm version/);
-  await write(prefix + "package.json", JSON.stringify({ name: "npm", version: "11.19.0" }));
+  await write(prefix + "package.json", JSON.stringify({ name: "npm", version: "11.21.3" }));
   await rm(join(root, prefix, "bin/npm-cli.js"));
   await symlink(join(root, prefix, "package.json"), join(root, prefix, "bin/npm-cli.js"));
   await assert.rejects(resolvePiBundledNpm(root), /invalid archive entry/);

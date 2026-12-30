@@ -6,7 +6,7 @@ import { StringDecoder } from "node:string_decoder";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PI_DISTRIBUTION_CLOSURE_SHA256 } from "./pi-closure-pins.js";
+import { PI_DISTRIBUTION_CLOSURE_SHA256, PI_DISTRIBUTION_LOCK_SHA256 } from "./pi-closure-pins.js";
 import { assertPiInstallationProfile, verifyPiInstallation } from "./pi-installation.js";
 import { QUALIFIED_ACPX_PROFILES, type AcpxReleaseProfile } from "./qualified-profiles.js";
 import { isSupportedAcpxProfileVersion } from "./profile-compatibility.js";
@@ -64,9 +64,9 @@ describe("Pi installation factory", () => {
   it("never takes closure authority from installed metadata", () => withPiTestPlatform("x64", async () => {
     const { assets } = await fixture();
     await writeFile(join(assets, "pi-distribution.json"), JSON.stringify({
-      schema: "paperclip.pi-distribution.v1", runtimeRoot: "runtime", nativeClosureSha256: "0".repeat(64),
-      target: { platform: process.platform, architecture: process.arch, nodeVersion: "24.21.0" },
-      pins: { nodeVersion: "24.21.0", wrapper: "0.0.33", runtime: "1.0.0", sdk: "0.26.0", zod: "3.25.76" },
+      schema: "paperclip.pi-distribution.v1", runtimeRoot: "runtime", lockSha256: PI_DISTRIBUTION_LOCK_SHA256, nativeClosureSha256: "0".repeat(64),
+      target: { platform: process.platform, architecture: process.arch, nodeVersion: "24.24.0" },
+      pins: { nodeVersion: "24.24.0", wrapper: "0.0.33", runtime: "1.8.0", sdk: "0.26.0", zod: "4.6.7" },
     }));
     await expect(verifyPiInstallation(candidate())).rejects.toThrow("trusted target pin");
   }));

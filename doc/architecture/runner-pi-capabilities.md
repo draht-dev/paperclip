@@ -3,7 +3,7 @@
 ## Current profile identity
 
 Pi runs as **profile 37** on `pi-acp` 0.0.33 and
-`@earendil-works/pi-coding-agent` 1.0.0. Its `commandDigest` attests the
+`@earendil-works/pi-coding-agent` 1.8.0 with Node 24.24.0. Its `commandDigest` attests the
 upstream release: the package versions, the Node version and the complete
 distribution closure for each qualified platform. The closure includes the
 patched wrapper, the runtime helper and the Paperclip extension, so a change to
@@ -13,6 +13,14 @@ match the current ACPX version, and the provider pack's `contractDigest` binds
 the Runner's ACPX patch with the other Runner contracts. Launch and recovery admission require the exact current profile
 and digest. Saved inputs with an earlier profile version still decode, so
 recovery can refuse them.
+
+Pi 1.8.0 no longer ships an npm shrinkwrap. The materializer verifies the
+SHA-256 of `scripts/pi-distribution/package-lock.json` against the Runner pin
+before it runs `npm ci`. The lock includes the upstream `brace-expansion` fix.
+Only the `pi-acp` wrapper still needs a local patch. To update the lock, refresh
+its pin and the three platform closure pins in `src/drivers/acpx/pi-closure-pins.ts`,
+then run `pnpm --filter @paperclipai/paperclip-runner generate:acpx-profiles`.
+Rebuild the provider assets and start a fresh session after the digest changes.
 
 ## Profile chronology
 
