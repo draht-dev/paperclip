@@ -380,9 +380,17 @@ describe("guarded remote HTTP fetch (PAP-17098 DNS rebinding)", () => {
     // This is why the headers deadline is a hard timer rather than
     // `req.setTimeout`: an idle timeout never fires against this peer, because
     // every trickled header line resets it.
+    let sentHeaders = 0;
     const raw = netCreateServer((socket) => {
-      socket.write("HTTP/1.1 200 OK\r\n");
-      const beat = setInterval(() => socket.write("x-pad: keepalive\r\n"), 25);
+      let beat: ReturnType<typeof setInterval> | undefined;
+      // Wait for the request so Node does not reject an unsolicited response.
+      socket.once("data", () => {
+        socket.write("HTTP/1.1 200 OK\r\n");
+        beat = setInterval(() => {
+          socket.write("x-pad: keepalive\r\n");
+          sentHeaders++;
+        }, 25);
+      });
       const stop = () => clearInterval(beat);
       socket.on("close", stop);
       socket.on("error", stop);
@@ -401,6 +409,7 @@ describe("guarded remote HTTP fetch (PAP-17098 DNS rebinding)", () => {
       })).rejects.toMatchObject({ code: "remote_http_response_timeout" });
 
       await flush();
+      expect(sentHeaders).toBeGreaterThan(0);
       expect(network.sockets.map((socket) => socket.destroyed)).toEqual([true]);
     } finally {
       await new Promise<void>((resolve) => raw.close(() => resolve()));
