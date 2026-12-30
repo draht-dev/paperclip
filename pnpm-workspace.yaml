@@ -47,3 +47,5 @@ overrides:
   # Parsers and highlighters must share NodeProp IDs from one Lezer instance.
   # Mixed copies can interpret unrelated node metadata as highlighting tags.
   "@lezer/common": "^1.5.2"
+  # Keep the verified ACP runtime and Vercel CLI config (pins 4.1.11) on the same Zod 4 release.
+  "zod@4": "4.6.7"
