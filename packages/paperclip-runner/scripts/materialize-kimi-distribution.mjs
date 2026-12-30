@@ -85,7 +85,7 @@ async function nodeDistribution(staging, target, archivePath, environment, runOw
   const executable = join(output, "bin/node");
   if (hash(await readFile(executable)) !== pin.executableSha256 || (await lstat(executable)).size !== pin.executableSize) throw new Error("Kimi Node executable does not match its target pin");
   const npm = join(output, "lib/node_modules/npm/bin/npm-cli.js");
-  if (JSON.parse(await readFile(join(output, "lib/node_modules/npm/package.json"), "utf8")).version !== "11.19.0") throw new Error("Kimi Node archive has an unexpected npm version");
+  if (JSON.parse(await readFile(join(output, "lib/node_modules/npm/package.json"), "utf8")).version !== "11.21.3") throw new Error("Kimi Node archive has an unexpected npm version");
   return { executable, npm };
 }
 
