@@ -508,6 +508,13 @@ describe("issue validators", () => {
     expect(document.body).toBe("# Plan\n\nShip it");
   });
 
+  it("limits the normalized document body to 524288 UTF-16 code units", () => {
+    const body = "🙂".repeat(262_143) + "x\\n";
+    const document = { format: "markdown", body };
+    expect(upsertIssueDocumentSchema.parse(document).body).toHaveLength(524_288);
+    expect(upsertIssueDocumentSchema.safeParse({ ...document, body: body + "x" }).success).toBe(false);
+  });
+
   it("clamps oversized requestDepth values on create", () => {
     const parsed = createIssueSchema.parse({
       title: "Clamp request depth",
