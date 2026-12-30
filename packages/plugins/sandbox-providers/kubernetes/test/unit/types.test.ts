@@ -11,6 +11,23 @@ describe("kubernetesProviderConfigSchema", () => {
     expect(parsed.jobTtlSecondsAfterFinished).toBe(900);
   });
 
+  it("accepts only string values in annotations and adapter defaults", () => {
+    const config = {
+      inCluster: true,
+      serviceAccountAnnotations: { "example.org/team": "ops" },
+      adapters: [{ adapterType: "claude_local", defaultEnv: { LOG_LEVEL: "info" } }],
+    };
+    const parsed = parseKubernetesProviderConfig(config);
+    expect(parsed.serviceAccountAnnotations).toEqual(config.serviceAccountAnnotations);
+    expect(parsed.adapters?.[0]?.defaultEnv).toEqual({ LOG_LEVEL: "info" });
+    expect(kubernetesProviderConfigSchema.safeParse({
+      ...config, serviceAccountAnnotations: { team: 42 },
+    }).success).toBe(false);
+    expect(kubernetesProviderConfigSchema.safeParse({
+      ...config, adapters: [{ adapterType: "claude_local", defaultEnv: { LOG_LEVEL: false } }],
+    }).success).toBe(false);
+  });
+
   it("accepts inline kubeconfig", () => {
     const parsed = parseKubernetesProviderConfig({
       inCluster: false,

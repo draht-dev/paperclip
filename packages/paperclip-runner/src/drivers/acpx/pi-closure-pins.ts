@@ -1,13 +1,13 @@
 /**
- * Candidate closure pins from the isolated npm lock and official Node 24.21.0.
- * The non-Node graph is identical across targets, including platform resources.
- * Pi 1.0.0 dependency graphs were independently installed for all three targets.
+ * Candidate closure pins from the isolated npm lock and official Node 24.24.0.
+ * Pi 1.8.0 uses the same npm graph on all three supported targets.
  * Native platform execution and paid qualification remain separately required.
  * Changing any package, helper, extension or bootstrap requires regenerating all
  * three pins. Never accept a digest supplied only by an installed manifest.
  */
+export const PI_DISTRIBUTION_LOCK_SHA256 = "637d095ba5b8aa6f6716fe683655b035cff2a310f3a4303ffeb482ba9ca2435c";
 export const PI_DISTRIBUTION_CLOSURE_SHA256 = Object.freeze({
-  "darwin-arm64": "282022db10150c6632b3444df421342e7d534bdf5d5fb1097a2e79d0625a2bcf",
-  "darwin-x64": "64e251e19009f755c0b04f73ce2138246faab71a961b0f13d75ebfcc34bef12e",
-  "linux-x64": "713b1fdff42fb56a1518bdc084f181d70bee8ebadc3e4b1d76321ed9108c8410",
+  "darwin-arm64": "a21467aac5fe3039fa59baaf2c686e16b5d1a758625179f1ce1832be0909bb7e",
+  "darwin-x64": "c0f5f687d24a6f9ed045241573f9060d7c51f89fc2f0df556d52aab79ba9b1a4",
+  "linux-x64": "cc6010744498032137f6ad6a5c9f30955b78f40503028a613d930172cd778b4e",
 });

@@ -58,7 +58,7 @@ test("Kimi metadata CLI is self-contained and rejects incomplete assets without 
   const pinnedNode = join(packageRoot, "provider-assets/kimi", `${process.platform}-${process.arch}`, "runtime/node/bin/node");
   const node = await stat(pinnedNode).then(() => pinnedNode, () => process.execPath);
   const profile = JSON.parse(await readFile(join(packageRoot, "acpx-profiles.json"), "utf8")).profiles.kimi;
-  const { KIMI_DISTRIBUTION_CLOSURE_SHA256 } = await import(new URL("../src/drivers/acpx/kimi-closure-pins.ts", import.meta.url));
+  const { KIMI_DISTRIBUTION_CLOSURE_SHA256, KIMI_NODE_VERSION } = await import(new URL("../src/drivers/acpx/kimi-closure-pins.ts", import.meta.url));
   const admission = { schema: "paperclip.acpx-candidate-admission.v1", companyId: "metadata-cli-company", agent: "kimi", model: "selected-model",
     profileDigest: profile.commandDigest, nativeClosureDigest: `sha256:${KIMI_DISTRIBUTION_CLOSURE_SHA256[`${process.platform}-${process.arch}`]}`,
     platform: process.platform, architecture: process.arch, expiresAt: Date.now() + 60_000,
@@ -76,7 +76,7 @@ test("Kimi metadata CLI is self-contained and rejects incomplete assets without 
   assert.equal(child.signal, null);
   assert.doesNotMatch(child.stdout + child.stderr, /UNEXPECTED_NETWORK_OR_CHILD|selected-secret-canary|unselected-secret-canary/);
   assert.deepEqual(JSON.parse(child.stdout), { schema: "paperclip.kimi.metadata.v1", status: "failed",
-    code: "KIMI_INSTALLATION_INVALID", message: process.versions.node === "24.21.0" || node === pinnedNode
+    code: "KIMI_INSTALLATION_INVALID", message: process.versions.node === KIMI_NODE_VERSION || node === pinnedNode
       ? "Install the current verified Kimi Code runtime in this execution environment."
       : "Kimi metadata verification requires the pinned Node runtime.", promptSent: false });
 
@@ -86,7 +86,7 @@ test("Kimi metadata CLI is self-contained and rejects incomplete assets without 
     encoding: "utf8", timeout: 10_000,
   });
   assert.ifError(withoutAdmission.error); assert.equal(withoutAdmission.status, 1);
-  if (process.versions.node === "24.21.0" || node === pinnedNode) {
+  if (process.versions.node === KIMI_NODE_VERSION || node === pinnedNode) {
     assert.equal(JSON.parse(withoutAdmission.stdout).code,
       profile.qualificationStatus === "pending" ? "KIMI_QUALIFICATION_REQUIRED" : "KIMI_INSTALLATION_INVALID");
   }

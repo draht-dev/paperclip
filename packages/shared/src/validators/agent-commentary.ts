@@ -1,12 +1,13 @@
 import { z } from "zod";
+import { DOCUMENT_BODY_MAX_LENGTH, documentBodySchema, withUtf16Limit } from "./text.js";
 
 /** Same ceiling as an ordinary issue document; brevity is guidance, not a quota. */
-export const AGENT_COMMENTARY_MAX_LENGTH = 524_288;
+export const AGENT_COMMENTARY_MAX_LENGTH = DOCUMENT_BODY_MAX_LENGTH;
 export const AGENT_COMMENTARY_KINDS = ["complaint", "suggestion"] as const;
 
 export const agentCommentaryToolInputSchema = z.object({
-  body: z.string().max(AGENT_COMMENTARY_MAX_LENGTH).refine((body) => body.trim().length > 0, "Feedback must not be empty"),
-  idempotencyKey: z.string().trim().min(1).max(240),
+  body: documentBodySchema.refine((body) => body.trim().length > 0, "Feedback must not be empty"),
+  idempotencyKey: withUtf16Limit(z.string().trim().min(1), 240),
 }).strict();
 
 export const submitAgentCommentarySchema = agentCommentaryToolInputSchema.extend({

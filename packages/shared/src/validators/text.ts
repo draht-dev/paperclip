@@ -12,3 +12,14 @@ export function normalizeEscapedLineBreaks(value: string): string {
 }
 
 export const multilineTextSchema = z.string().transform(normalizeEscapedLineBreaks);
+
+// Zod counts code points. Keep maxLength in generated schemas and enforce
+// the existing JavaScript string.length limit after any normalization.
+export function withUtf16Limit(schema: z.ZodString, limit: number) {
+  return schema
+    .max(limit, { abort: true })
+    .refine((value) => value.length <= limit, `Text exceeds ${limit} UTF-16 code units`);
+}
+
+export const DOCUMENT_BODY_MAX_LENGTH = 524_288;
+export const documentBodySchema = withUtf16Limit(z.string(), DOCUMENT_BODY_MAX_LENGTH);

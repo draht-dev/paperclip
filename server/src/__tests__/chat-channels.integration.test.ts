@@ -1,3 +1,4 @@
+import { mockTeamsActivityHttp } from "./helpers/teams-activity-http.js";
 import { chatHistoryActionBlocks } from "./helpers/chat-history-proof.js";
 import type { NativeExecutionInput, NativeSession, NativeSessionBackend, PrpEvent } from "../vendor/paperclip-runner/index.js";
 import { CONTROL_PLANE_CONFORMANCE_RESULT, CONTROL_PLANE_CONFORMANCE_TERMINAL } from "../vendor/paperclip-runner/testing.js";
@@ -26780,21 +26781,8 @@ describeEmbeddedPostgres("chat channel control-plane integration", () => {
               callbacks: { onMessage() {} },
             });
             await pinned.initialize();
-            const app = (
-              pinned.getProviderAdapter() as unknown as {
-                app: {
-                  activitySender: {
-                    client: {
-                      post(
-                        url: string,
-                        body: unknown,
-                      ): Promise<{ data: unknown }>;
-                    };
-                  };
-                };
-              }
-            ).app;
-            vi.spyOn(app.activitySender.client, "post").mockImplementation(
+            const { post } = mockTeamsActivityHttp(pinned.getProviderAdapter());
+            post.mockImplementation(
               async (url, body) => {
                 httpBodies.push({ url, body });
                 return {

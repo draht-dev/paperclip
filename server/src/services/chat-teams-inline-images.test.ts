@@ -7,6 +7,7 @@ import {
   prepareTeamsInlineImage,
   TEAMS_INLINE_IMAGE_MAX_BYTES,
 } from "./chat-teams-inline-images.js";
+import { mockTeamsActivityHttp } from "../__tests__/helpers/teams-activity-http.js";
 import {
   createChatSdkEndpointRuntime,
   type ChatSdkEndpointRuntime,
@@ -393,21 +394,8 @@ describe("Teams inline images through pinned runtime/App HTTP", () => {
     });
     runtimes.push(runtime);
     await runtime.initialize();
-    const app = (
-      runtime.getProviderAdapter() as unknown as {
-        app: {
-          api: { serviceUrl: string };
-          activitySender: {
-            client: {
-              post(url: string, data: unknown): Promise<{ data: unknown }>;
-            };
-          };
-        };
-      }
-    ).app;
-    const post = vi
-      .spyOn(app.activitySender.client, "post")
-      .mockResolvedValue({ data: { id: "image-receipt-1" } });
+    const { app, post } = mockTeamsActivityHttp(runtime.getProviderAdapter());
+    post.mockResolvedValue({ data: { id: "image-receipt-1" } });
     return { runtime, app, post, network };
   }
   const destination = (

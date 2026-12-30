@@ -16,10 +16,10 @@ pub(crate) struct AcpxReleaseProfile {
 pub(crate) fn kimi_native_closure(platform: &str, architecture: &str) -> Option<&'static str> {
     match (platform, architecture) {
         ("darwin", "arm64") => {
-            Some("6038325abd0431c30097ff1f572a9b29816e1b4da372d8cb86b2ca5d18ea34e7")
+            Some("f723c9c1a620287f6b8787da89fa4f6f6b21381e8e3571277c948558a4063209")
         }
         ("linux", "x64") => {
-            Some("105d8394adbbc76a953a12cc51b5288eb940ad693291e584f6cdc6407213164d")
+            Some("3324539cefc788d832120651d95b85f7b1dff4df36b490bbefd40d47420a08d8")
         }
         _ => None,
     }
@@ -51,9 +51,9 @@ pub(crate) fn acpx_release_profile(agent: &str) -> Option<AcpxReleaseProfile> {
             agent_server_package: "pi-acp",
             agent_server_version: "0.0.33",
             agent_runtime_package: Some("@earendil-works/pi-coding-agent"),
-            agent_runtime_version: Some("1.0.0"),
+            agent_runtime_version: Some("1.8.0"),
             command_digest:
-                "sha256:42e186b921f36accf3087cf64986a88346dcdb0bdf78c2ef44a2c4f8abd3453a",
+                "sha256:f83676431c956b2e18d489e574bfdcff1768a073c29c3d984faff30bea5af733",
             requires_provider_policy: true,
             qualification_pending: false,
         },
@@ -103,7 +103,7 @@ pub(crate) fn acpx_release_profile(agent: &str) -> Option<AcpxReleaseProfile> {
             agent_runtime_package: None,
             agent_runtime_version: None,
             command_digest:
-                "sha256:6ee5fb7ac18c1361ac63effe9117d08ed129add8349756a140e73e0c86ba5da7",
+                "sha256:63b1d64d1f1eae8ffc89d5936b904a6daf7ec0e0039c58b474349cb584766919",
             requires_provider_policy: true,
             qualification_pending: false,
         },

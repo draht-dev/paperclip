@@ -143,6 +143,7 @@ describe("ConnectClientDialog", () => {
   let root: ReturnType<typeof createRoot>;
 
   beforeEach(() => {
+    vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-08-19T12:00:00.000Z"));
     vi.clearAllMocks();
     copyTextMock.mockResolvedValue(undefined);
     container = document.createElement("div");
@@ -153,6 +154,7 @@ describe("ConnectClientDialog", () => {
   afterEach(() => {
     flushSync(() => root.unmount());
     container.remove();
+    vi.restoreAllMocks();
   });
 
   it("copies a complete client snippet with the selected token and explains the gateway boundary", async () => {

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { mockTeamsActivityHttp } from "../__tests__/helpers/teams-activity-http.js";
 import {
   createChatSdkEndpointRuntime,
   type ChatSdkEndpointRuntime,
@@ -136,9 +137,6 @@ interface AppSeam {
       check(header: string, body: Record<string, unknown>): Promise<unknown>;
     };
   };
-  activitySender: {
-    client: { post(url: string, data: unknown): Promise<{ data: unknown }> };
-  };
   api: { serviceUrl: string };
 }
 
@@ -205,9 +203,8 @@ describe("Teams opt-in file-consent runtime", () => {
           isExpired: () => false,
         };
       });
-    const post = vi
-      .spyOn(app.activitySender.client, "post")
-      .mockResolvedValue({ data: { id: "card-receipt-1" } });
+    const { post } = mockTeamsActivityHttp(runtime.getProviderAdapter());
+    post.mockResolvedValue({ data: { id: "card-receipt-1" } });
     const dispatch = (
       activity: unknown,
       authorization = "Bearer fixture-token",
