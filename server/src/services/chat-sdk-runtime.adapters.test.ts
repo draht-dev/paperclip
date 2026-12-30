@@ -1,6 +1,7 @@
 import { createHmac, generateKeyPairSync } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import type { Attachment, Logger } from "chat";
+import { mockTeamsActivityHttp } from "../__tests__/helpers/teams-activity-http.js";
 import {
   createChatSdkEndpointRuntime,
   scopeMicrosoftTeamsEgress,
@@ -2379,30 +2380,11 @@ describe("Chat SDK published adapter integration", () => {
       });
       vi.stubGlobal("fetch", network);
       const adapter = runtime.getProviderAdapter();
-      const app = (
-        adapter as unknown as {
-          app: {
-            api: {
-              serviceUrl: string;
-              http: {
-                put(url: string, body: unknown): Promise<{ data: unknown }>;
-              };
-            };
-            activitySender: {
-              client: {
-                post(url: string, body: unknown): Promise<{ data: unknown }>;
-              };
-            };
-          };
-        }
-      ).app;
-      const post = vi
-        .spyOn(app.activitySender.client, "post")
+      const { app, post, put } = mockTeamsActivityHttp(adapter);
+      post
         .mockResolvedValueOnce({ data: { id: "authored-answer" } })
         .mockResolvedValueOnce({ data: { id: "owned-progress" } });
-      const put = vi
-        .spyOn(app.api.http, "put")
-        .mockResolvedValue({ data: { id: "owned-progress" } });
+      put.mockResolvedValue({ data: { id: "owned-progress" } });
       const conversation =
         scope === "personal"
           ? "a:close-personal"
@@ -3508,16 +3490,12 @@ describe("Chat SDK published adapter integration", () => {
     const observed: Array<{ operation: string; serviceUrl: string }> = [];
     class InstrumentedApi {
       readonly conversations;
-      readonly _apiClientSettings: unknown;
-      readonly http: unknown;
 
-      constructor(
-        readonly serviceUrl: string,
-        http: unknown,
-        settings?: unknown,
-      ) {
-        this.http = http;
-        this._apiClientSettings = settings;
+      fromServiceUrl({ serviceUrl }: { serviceUrl: string }) {
+        return new InstrumentedApi(serviceUrl);
+      }
+
+      constructor(readonly serviceUrl: string) {
         this.conversations = {
           activities: () => ({
             update: async () => {
@@ -3538,7 +3516,6 @@ describe("Chat SDK published adapter integration", () => {
     }
     adapter.app.api = new InstrumentedApi(
       "https://smba.trafficmanager.net/teams",
-      {},
     );
     const gccHigh = "https://smba.infra.gov.teams.microsoft.us/teams";
     const dod = "https://smba.infra.dod.teams.microsoft.us/teams";
@@ -3633,16 +3610,12 @@ describe("Chat SDK published adapter integration", () => {
     });
     class InstrumentedOpenDmApi {
       readonly conversations;
-      readonly _apiClientSettings: unknown;
-      readonly http: unknown;
 
-      constructor(
-        readonly serviceUrl: string,
-        http: unknown,
-        settings?: unknown,
-      ) {
-        this.http = http;
-        this._apiClientSettings = settings;
+      fromServiceUrl({ serviceUrl }: { serviceUrl: string }) {
+        return new InstrumentedOpenDmApi(serviceUrl);
+      }
+
+      constructor(readonly serviceUrl: string) {
         this.conversations = {
           create: async () => {
             observedServiceUrls.push(serviceUrl);
@@ -3660,7 +3633,6 @@ describe("Chat SDK published adapter integration", () => {
     }
     adapter.app.api = new InstrumentedOpenDmApi(
       "https://smba.trafficmanager.net/teams",
-      {},
     );
 
     const first = adapter.openDM("29:user-amer");
