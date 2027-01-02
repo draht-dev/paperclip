@@ -136,7 +136,8 @@
       "@codemirror/state": "^6.7.2",
       "@codemirror/view": "^6.43.11",
       "@lezer/common": "^1.5.2",
-      "follow-redirects": ">=1.16.2"
+      "follow-redirects": ">=1.16.2",
+      "@mdxeditor/editor>js-yaml": "4.3.3"
     }
   }
 }
