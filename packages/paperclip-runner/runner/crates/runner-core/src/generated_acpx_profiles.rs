@@ -16,10 +16,10 @@ pub(crate) struct AcpxReleaseProfile {
 pub(crate) fn kimi_native_closure(platform: &str, architecture: &str) -> Option<&'static str> {
     match (platform, architecture) {
         ("darwin", "arm64") => {
-            Some("6038325abd0431c30097ff1f572a9b29816e1b4da372d8cb86b2ca5d18ea34e7")
+            Some("cadb3fa96168657e69cfe1c200558ba24c5a0b0632bb05df619365a977064095")
         }
         ("linux", "x64") => {
-            Some("105d8394adbbc76a953a12cc51b5288eb940ad693291e584f6cdc6407213164d")
+            Some("c7917c5152c22edf5ab85bcbda3d37e1efd4c21cc266651025c44b2bca2b113c")
         }
         _ => None,
     }
@@ -103,7 +103,7 @@ pub(crate) fn acpx_release_profile(agent: &str) -> Option<AcpxReleaseProfile> {
             agent_runtime_package: None,
             agent_runtime_version: None,
             command_digest:
-                "sha256:6ee5fb7ac18c1361ac63effe9117d08ed129add8349756a140e73e0c86ba5da7",
+                "sha256:969e7115f773ccfbad6047a0fd0d648078c8e9a81cdfc34e60fc38ac36d928d8",
             requires_provider_policy: true,
             qualification_pending: false,
         },
